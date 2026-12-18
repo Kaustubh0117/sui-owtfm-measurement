@@ -1,0 +1,8 @@
+# analysis and figures
+numpy
+matplotlib
+scipy
+# collection (sui_collect_grpc.py, sui_calls_grpc.py and the spot-check scripts)
+grpcio
+protobuf
+googleapis-common-protos

@@ -1,0 +1,4 @@
+0 congestion-cancelled txs: excluded from contingency; included in demand only with --keep-cancelled
+0 truncated txs kept for demand, excluded from contingency
+imputed compute for 0 cancelled txs: total 0 (raw 0); applied to demand
+--target-mode capacity needs congestion cancellations in the data to calibrate

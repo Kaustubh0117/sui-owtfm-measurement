@@ -1,0 +1,396 @@
+21279 congestion-cancelled txs: excluded from contingency; included in demand only with --keep-cancelled
+0 truncated txs kept for demand, excluded from contingency
+imputed compute for 21279 cancelled txs: total 21,295,490 (raw 21,279,000); section 6 only; --impute-cancelled applies it to demand
+74079 blocks of 1 checkpoint(s), 2109492 user transactions; keep-cancelled: on; impute-cancelled: off
+U* basis: executed txs (ok + failed, no cancelled)
+seed: 7
+target mode: mean, U* = 1 x object's executed-tx mean demand
+max defer: 3 blocks = 3 checkpoints. Sui max_deferral_rounds_for_congestion_control = 10 consensus rounds (live mainnet config, protocol v144); measured 3.59 consensus commits per checkpoint from commit-prologue transactions (1,500 checkpoints, one commit per round), so 10 rounds ~ 2.8 checkpoints
+one checkpoint ~ 3.6 consensus commits (measured); deferral limit converted to 3 checkpoints
+note: compute t on Sui ~ transaction count (97.5% of executed txs in the minimum 1,000-unit bucket)
+
+1. CONTINGENCY (shared objects declared mutable; lower bound .. upper bound)
+   all objects:
+   declared-mutable in successful txs 5883962
+   successful txs: unused declared writes            10.1% ..  22.6%
+   successful txs: unused share of attainable fee    19.6% ..  21.5%
+   successful txs with >=1 unused declared write      8.3% ..  47.6%
+   failed txs: 100% unused by construction (reverted), shown for completeness (891439 declared-mutable)
+   excluding 955 objects with failed share > 30%:
+   declared-mutable in successful txs 5497643
+   successful txs: unused declared writes            10.4% ..  23.7%
+   successful txs: unused share of attainable fee    19.9% ..  21.8%
+   successful txs with >=1 unused declared write      7.7% ..  46.9%
+   failed txs: 100% unused by construction (reverted), shown for completeness (272994 declared-mutable)
+   excluding 803 objects with failed share > 50%:
+   declared-mutable in successful txs 5750111
+   successful txs: unused declared writes            10.1% ..  22.8%
+   successful txs: unused share of attainable fee    19.7% ..  21.6%
+   successful txs with >=1 unused declared write      7.8% ..  47.1%
+   failed txs: 100% unused by construction (reverted), shown for completeness (409311 declared-mutable)
+   => this share is what alpha splits: scheduler forgoes it at alpha=0, users pay for it at alpha=1
+
+2. DEMAND ON SHARED OBJECTS (write declarations)
+   distinct objects 4819; top-10 share 7.0%, top-100 share 61.9%
+   object          share  active blocks     CV  lag-1 corr  trunc txs  failed  cancelled
+   0x294d0b728c..   0.9%          89.2%   1.09        0.10          0    0.0%       0.0%
+   0x5df4a7bb46..   0.9%          89.2%   1.09        0.10          0    0.0%       0.0%
+   0xe05dafb513..   0.8%          52.6%   2.32        0.60          0   30.6%       6.4%
+   0xcf3de3cfb5..   0.6%           5.5%   4.68       -0.04          0    0.0%       0.0%
+   0x148f7158d5..   0.6%           5.5%   4.68       -0.04          0    0.0%       0.0%
+   0xa963d9abc7..   0.6%           4.4%   4.73       -0.04          0    0.1%       0.0%
+   0xce55ed56a1..   0.6%           4.4%   4.73       -0.04          0    0.2%       0.0%
+   0x9112b09eed..   0.6%           4.4%   4.73       -0.04          0    0.1%       0.0%
+   0xc9c03df912..   0.6%           4.4%   4.73       -0.04          0    0.0%       0.0%
+   0xe9049959ef..   0.6%           4.4%   4.73       -0.04          0    0.0%       0.0%
+   (CV = std/mean per block; stable demand would have high activity, low CV, high lag-1 corr;
+    trunc txs = truncated transactions writing the object, kept here but not in contingency;
+    failed / cancelled = share of all txs declaring the object mutable)
+   top 10 objects by failed-tx share (at least 200 declaring txs):
+   object         declaring txs  failed  rank by demand
+   0x8763a9985a..          2999   97.3%             485
+   0x65300b1578..           863   96.4%             699
+   0x727592fc24..          3204   95.7%             471
+   0xf9fd84455c..          4699   95.1%             427
+   0x151743e12d..          2982   94.9%             483
+   0x137702d1e8..          1817   94.8%             603
+   0x5a7dc2fba0..          3367   94.1%             462
+   0x4e06e9155f..          1547   93.7%             630
+   0xe648f947b4..           311   92.6%             907
+   0x3378c2a237..           252   92.1%             952
+
+3. OW-TFM PRICES ON REAL DEMAND
+   U* = 1 x object's executed-tx mean demand; backlog older than 3 blocks is dropped (model-cancelled)
+   (3 objects with no executed demand are not priced)
+   eps = 0: price is unanchored by construction, because demand ignores price.
+   blocks until the price first exceeds 1e6 x floor (floor 1):
+     0x294d0b728c..  500
+     0x5df4a7bb46..  500
+     0xe05dafb513..  49896
+   top 50 objects: 3/50 (6%) cross 1e6 within the 74079-block window; median blocks-to-cross 500 blocks
+   with a price floor of 1 (Sui's reference price): max price, and share of blocks at the floor
+     0x294d0b728c..  eps=0.0:unanchored  22%  eps=0.25:   308.20  33%  eps=0.5:    39.03  35%  eps=1.0:    10.75  38%
+     0x5df4a7bb46..  eps=0.0:unanchored  22%  eps=0.25:   308.21  33%  eps=0.5:    39.03  35%  eps=1.0:    10.75  38%
+     0xe05dafb513..  eps=0.0:unanchored  45%  eps=0.25: 50756.82  52%  eps=0.5:   381.04  54%  eps=1.0:    24.00  57%
+   prices above 1e12 at eps > 0 (top 50 objects): none
+
+4. SCHEDULER SHILL (Lemma 4) ON REAL DEMAND
+   eta=0.125, gamma=0.5, U* = 1 x object's executed-tx mean demand, price floor 1, shill = 0.1*U*,
+   attacker builds every block; 500 random and 500 timing-aware injection blocks per
+   object and eps; seed 7; 95% bootstrap CIs from 1,000 resamples of each object's trials.
+   break-even alpha sums the revenue change from the shill's own block b through b+h; > 1 means no
+   allowed alpha deters the shill. 'Lemma 4' is block b+1 alone. eps = 0 is unanchored, so only
+   horizons 1 and 10 are computed for it. timing-aware = injections where the base price is above
+   the floor; opportunity share = share of random injections with break-even alpha > 1.
+
+   0x294d0b728c..  active 89%, mean pi 1.01, paper formula 0.126
+     random timing, median [95% CI]:
+             h              eps=0.0             eps=0.25              eps=0.5              eps=1.0
+             1       nan [nan, nan]    0.03 [0.02, 0.04]    0.02 [0.00, 0.02]    0.00 [0.00, 0.00]
+            10       nan [nan, nan]    0.16 [0.08, 0.33]    0.05 [0.03, 0.10]    0.00 [0.00, 0.00]
+           100           unanchored    0.16 [0.08, 0.34]    0.05 [0.03, 0.10]    0.00 [0.00, 0.00]
+          2000           unanchored    0.16 [0.08, 0.34]    0.05 [0.03, 0.10]    0.00 [0.00, 0.00]
+       Lemma 4       nan [nan, nan]    0.03 [0.02, 0.04]    0.02 [0.00, 0.02]    0.00 [0.00, 0.00]
+     random timing, mean [95% CI]:
+             h              eps=0.0             eps=0.25              eps=0.5              eps=1.0
+             1       nan [nan, nan]    0.02 [0.01, 0.04]   0.01 [-0.01, 0.03]  -0.01 [-0.02, 0.01]
+            10       nan [nan, nan]    0.38 [0.34, 0.42]    0.21 [0.18, 0.23]  -0.00 [-0.02, 0.01]
+           100           unanchored    0.93 [0.82, 1.06]    0.34 [0.30, 0.39]  -0.00 [-0.02, 0.01]
+          2000           unanchored    0.95 [0.83, 1.07]    0.34 [0.30, 0.39]  -0.00 [-0.02, 0.01]
+       Lemma 4       nan [nan, nan]    0.09 [0.07, 0.11]    0.10 [0.08, 0.13]    0.06 [0.04, 0.08]
+     timing-aware, median [95% CI]; above-floor blocks used/available: eps=0.0: 500/57433, eps=0.25: 500/45907, eps=0.5: 500/44005, eps=1.0: 500/41929
+             1       nan [nan, nan]    0.07 [0.05, 0.07]    0.03 [0.03, 0.04]    0.00 [0.00, 0.00]
+            10       nan [nan, nan]    0.57 [0.52, 0.62]    0.28 [0.21, 0.33]    0.00 [0.00, 0.00]
+           100           unanchored    0.87 [0.68, 1.11]    0.32 [0.20, 0.45]    0.00 [0.00, 0.00]
+          2000           unanchored    0.87 [0.70, 1.10]    0.32 [0.20, 0.45]    0.00 [0.00, 0.00]
+     opportunity share [95% CI]:
+             1          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]
+            10       33% [30%, 38%]         9% [7%, 12%]          2% [1%, 3%]          1% [0%, 1%]
+           100           unanchored       31% [27%, 35%]        12% [9%, 15%]          1% [0%, 1%]
+          2000           unanchored       31% [27%, 36%]        12% [9%, 15%]          1% [0%, 1%]
+
+   0x5df4a7bb46..  active 89%, mean pi 1.01, paper formula 0.126
+     random timing, median [95% CI]:
+             h              eps=0.0             eps=0.25              eps=0.5              eps=1.0
+             1       nan [nan, nan]    0.03 [0.02, 0.05]    0.02 [0.01, 0.02]    0.00 [0.00, 0.00]
+            10       nan [nan, nan]    0.19 [0.11, 0.32]    0.07 [0.03, 0.11]    0.00 [0.00, 0.00]
+           100           unanchored    0.19 [0.11, 0.30]    0.07 [0.03, 0.12]    0.00 [0.00, 0.00]
+          2000           unanchored    0.19 [0.11, 0.31]    0.07 [0.03, 0.11]    0.00 [0.00, 0.00]
+       Lemma 4       nan [nan, nan]    0.03 [0.02, 0.05]    0.02 [0.01, 0.02]    0.00 [0.00, 0.00]
+     random timing, mean [95% CI]:
+             h              eps=0.0             eps=0.25              eps=0.5              eps=1.0
+             1       nan [nan, nan]    0.03 [0.02, 0.05]   0.01 [-0.00, 0.03]  -0.01 [-0.03, 0.01]
+            10       nan [nan, nan]    0.37 [0.33, 0.41]    0.19 [0.16, 0.21]  -0.00 [-0.02, 0.01]
+           100           unanchored    0.88 [0.78, 0.98]    0.29 [0.25, 0.33]  -0.01 [-0.02, 0.01]
+          2000           unanchored    0.90 [0.79, 1.00]    0.29 [0.25, 0.33]  -0.01 [-0.02, 0.01]
+       Lemma 4       nan [nan, nan]    0.12 [0.10, 0.14]    0.09 [0.07, 0.11]    0.08 [0.05, 0.10]
+     timing-aware, median [95% CI]; above-floor blocks used/available: eps=0.0: 500/57432, eps=0.25: 500/45906, eps=0.5: 500/44004, eps=1.0: 500/41928
+             1       nan [nan, nan]    0.05 [0.05, 0.07]    0.03 [0.03, 0.04]    0.00 [0.00, 0.00]
+            10       nan [nan, nan]    0.54 [0.46, 0.58]    0.32 [0.26, 0.34]    0.00 [0.00, 0.00]
+           100           unanchored    0.97 [0.71, 1.24]    0.36 [0.28, 0.45]    0.00 [0.00, 0.00]
+          2000           unanchored    0.97 [0.72, 1.23]    0.36 [0.28, 0.46]    0.00 [0.00, 0.00]
+     opportunity share [95% CI]:
+             1          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]
+            10       30% [26%, 34%]        10% [7%, 12%]          1% [0%, 1%]          0% [0%, 0%]
+           100           unanchored       31% [27%, 35%]          6% [4%, 8%]          0% [0%, 1%]
+          2000           unanchored       31% [27%, 35%]          6% [4%, 8%]          0% [0%, 1%]
+
+   0xe05dafb513..  active 53%, mean pi 7.68, paper formula 0.960
+     random timing, median [95% CI]:
+             h              eps=0.0             eps=0.25              eps=0.5              eps=1.0
+             1       nan [nan, nan]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+            10       nan [nan, nan]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+           100           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+          2000           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+       Lemma 4       nan [nan, nan]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+     random timing, mean [95% CI]:
+             h              eps=0.0             eps=0.25              eps=0.5              eps=1.0
+             1       nan [nan, nan] -0.52 [-0.84, -0.22] -0.72 [-1.08, -0.41] -0.68 [-0.98, -0.40]
+            10       nan [nan, nan]    0.86 [0.41, 1.34]   0.34 [-0.08, 0.75]  -0.11 [-0.65, 0.48]
+           100           unanchored   7.33 [4.14, 11.81]    1.44 [0.71, 2.17]  -0.34 [-0.95, 0.23]
+          2000           unanchored   9.79 [5.26, 17.10]    1.44 [0.74, 2.25]  -0.34 [-0.95, 0.27]
+       Lemma 4       nan [nan, nan]    0.33 [0.17, 0.56]    0.18 [0.11, 0.26]    0.26 [0.09, 0.56]
+     timing-aware, median [95% CI]; above-floor blocks used/available: eps=0.0: 500/40685, eps=0.25: 500/32730, eps=0.5: 500/31144, eps=1.0: 500/29171
+             1       nan [nan, nan]    0.00 [0.00, 0.00]    0.00 [0.00, 0.01]    0.00 [0.00, 0.00]
+            10       nan [nan, nan]    0.39 [0.27, 0.52]    0.19 [0.12, 0.26]    0.00 [0.00, 0.00]
+           100           unanchored    0.61 [0.40, 1.12]    0.22 [0.13, 0.43]    0.00 [0.00, 0.00]
+          2000           unanchored    0.61 [0.40, 1.12]    0.22 [0.14, 0.43]    0.00 [0.00, 0.00]
+     opportunity share [95% CI]:
+             1          3% [2%, 5%]          5% [4%, 7%]          3% [2%, 5%]          1% [0%, 2%]
+            10       19% [16%, 23%]       17% [13%, 20%]       14% [11%, 17%]          5% [3%, 7%]
+           100           unanchored       20% [16%, 23%]       15% [12%, 18%]          6% [4%, 8%]
+          2000           unanchored       20% [16%, 23%]       15% [12%, 18%]          6% [4%, 8%]
+
+   0xcf3de3cfb5..  active 5%, mean pi 1.00, paper formula 0.125
+     random timing, median [95% CI]:
+             h              eps=0.0             eps=0.25              eps=0.5              eps=1.0
+             1    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+            10    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+           100           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+          2000           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+       Lemma 4    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+     random timing, mean [95% CI]:
+             h              eps=0.0             eps=0.25              eps=0.5              eps=1.0
+             1 -0.05 [-0.07, -0.03] -0.05 [-0.07, -0.03] -0.04 [-0.06, -0.02] -0.05 [-0.07, -0.03]
+            10 -0.05 [-0.07, -0.03] -0.05 [-0.07, -0.03] -0.04 [-0.06, -0.02] -0.05 [-0.07, -0.03]
+           100           unanchored -0.05 [-0.07, -0.03] -0.04 [-0.06, -0.02] -0.05 [-0.07, -0.03]
+          2000           unanchored -0.05 [-0.07, -0.03] -0.04 [-0.06, -0.02] -0.05 [-0.07, -0.03]
+       Lemma 4    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]  -0.00 [-0.00, 0.00]
+     timing-aware, median [95% CI]; above-floor blocks used/available: eps=0.0: 500/23300, eps=0.25: 500/22015, eps=0.5: 500/21983, eps=1.0: 500/21927
+             1    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+            10    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+           100           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+          2000           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+     opportunity share [95% CI]:
+             1          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]
+            10          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 1%]          0% [0%, 0%]
+           100           unanchored          0% [0%, 0%]          0% [0%, 1%]          0% [0%, 0%]
+          2000           unanchored          0% [0%, 0%]          0% [0%, 1%]          0% [0%, 0%]
+
+   0x148f7158d5..  active 5%, mean pi 1.00, paper formula 0.125
+     random timing, median [95% CI]:
+             h              eps=0.0             eps=0.25              eps=0.5              eps=1.0
+             1    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+            10    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+           100           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+          2000           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+       Lemma 4    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+     random timing, mean [95% CI]:
+             h              eps=0.0             eps=0.25              eps=0.5              eps=1.0
+             1 -0.03 [-0.05, -0.02] -0.05 [-0.07, -0.03] -0.05 [-0.07, -0.03] -0.05 [-0.07, -0.03]
+            10 -0.03 [-0.04, -0.01] -0.05 [-0.07, -0.03] -0.05 [-0.07, -0.03] -0.05 [-0.07, -0.03]
+           100           unanchored -0.05 [-0.07, -0.03] -0.05 [-0.07, -0.03] -0.05 [-0.07, -0.03]
+          2000           unanchored -0.05 [-0.07, -0.03] -0.05 [-0.07, -0.03] -0.05 [-0.07, -0.03]
+       Lemma 4    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]   0.00 [-0.00, 0.00]
+     timing-aware, median [95% CI]; above-floor blocks used/available: eps=0.0: 500/23300, eps=0.25: 500/22015, eps=0.5: 500/21983, eps=1.0: 500/21927
+             1    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+            10    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+           100           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+          2000           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+     opportunity share [95% CI]:
+             1          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]
+            10          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]
+           100           unanchored          0% [0%, 1%]          0% [0%, 0%]          0% [0%, 0%]
+          2000           unanchored          0% [0%, 1%]          0% [0%, 0%]          0% [0%, 0%]
+
+   0xa963d9abc7..  active 4%, mean pi 1.00, paper formula 0.125
+     random timing, median [95% CI]:
+             h              eps=0.0             eps=0.25              eps=0.5              eps=1.0
+             1    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+            10    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+           100           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+          2000           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+       Lemma 4    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+     random timing, mean [95% CI]:
+             h              eps=0.0             eps=0.25              eps=0.5              eps=1.0
+             1 -0.04 [-0.06, -0.03] -0.03 [-0.04, -0.02] -0.04 [-0.06, -0.02] -0.05 [-0.06, -0.03]
+            10 -0.04 [-0.06, -0.03] -0.03 [-0.05, -0.02] -0.04 [-0.06, -0.02] -0.05 [-0.07, -0.03]
+           100           unanchored -0.03 [-0.04, -0.02] -0.04 [-0.06, -0.02] -0.05 [-0.06, -0.03]
+          2000           unanchored -0.03 [-0.05, -0.02] -0.04 [-0.06, -0.02] -0.05 [-0.07, -0.03]
+       Lemma 4    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+     timing-aware, median [95% CI]; above-floor blocks used/available: eps=0.0: 500/22644, eps=0.25: 500/21433, eps=0.5: 500/21430, eps=1.0: 500/21427
+             1    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+            10    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+           100           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+          2000           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+     opportunity share [95% CI]:
+             1          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]
+            10          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]
+           100           unanchored          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]
+          2000           unanchored          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]
+
+   0xce55ed56a1..  active 4%, mean pi 1.00, paper formula 0.125
+     random timing, median [95% CI]:
+             h              eps=0.0             eps=0.25              eps=0.5              eps=1.0
+             1    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+            10    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+           100           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+          2000           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+       Lemma 4    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+     random timing, mean [95% CI]:
+             h              eps=0.0             eps=0.25              eps=0.5              eps=1.0
+             1 -0.03 [-0.05, -0.02] -0.04 [-0.06, -0.03] -0.05 [-0.07, -0.03] -0.05 [-0.07, -0.03]
+            10 -0.03 [-0.05, -0.02] -0.04 [-0.06, -0.03] -0.05 [-0.07, -0.03] -0.05 [-0.07, -0.03]
+           100           unanchored -0.04 [-0.06, -0.03] -0.05 [-0.07, -0.03] -0.05 [-0.07, -0.03]
+          2000           unanchored -0.04 [-0.06, -0.03] -0.05 [-0.07, -0.03] -0.05 [-0.06, -0.03]
+       Lemma 4    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+     timing-aware, median [95% CI]; above-floor blocks used/available: eps=0.0: 500/22629, eps=0.25: 500/21415, eps=0.5: 500/21415, eps=1.0: 500/21414
+             1    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+            10    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+           100           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+          2000           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+     opportunity share [95% CI]:
+             1          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]
+            10          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]
+           100           unanchored          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]
+          2000           unanchored          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]
+
+   0x9112b09eed..  active 4%, mean pi 1.00, paper formula 0.125
+     random timing, median [95% CI]:
+             h              eps=0.0             eps=0.25              eps=0.5              eps=1.0
+             1    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+            10    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+           100           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+          2000           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+       Lemma 4    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+     random timing, mean [95% CI]:
+             h              eps=0.0             eps=0.25              eps=0.5              eps=1.0
+             1 -0.03 [-0.05, -0.02] -0.03 [-0.05, -0.02] -0.05 [-0.07, -0.04] -0.05 [-0.07, -0.03]
+            10 -0.03 [-0.05, -0.02] -0.03 [-0.05, -0.02] -0.05 [-0.07, -0.03] -0.05 [-0.07, -0.03]
+           100           unanchored -0.03 [-0.05, -0.02] -0.05 [-0.07, -0.04] -0.05 [-0.07, -0.03]
+          2000           unanchored -0.03 [-0.05, -0.02] -0.05 [-0.07, -0.04] -0.05 [-0.07, -0.03]
+       Lemma 4    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+     timing-aware, median [95% CI]; above-floor blocks used/available: eps=0.0: 500/22617, eps=0.25: 500/21406, eps=0.5: 500/21406, eps=1.0: 500/21405
+             1    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+            10    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+           100           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+          2000           unanchored    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]    0.00 [0.00, 0.00]
+     opportunity share [95% CI]:
+             1          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]
+            10          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]
+           100           unanchored          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]
+          2000           unanchored          0% [0%, 0%]          0% [0%, 0%]          0% [0%, 0%]
+
+   over the top 50 objects (full horizon 2000 blocks; eps = 0 at horizon 10):
+     paper's own formula already exceeds 1 on 0/50 objects
+     eps=0.0   no alpha works: random timing 0/50 by median, 0/50 by CI lower bound; timing-aware 0/50 by median, 0/50 by CI lower bound
+               median opportunity share 0% [0%, 0%] (CI from resampling objects)  (horizon 10)
+     eps=0.25  no alpha works: random timing 0/50 by median, 0/50 by CI lower bound; timing-aware 0/50 by median, 0/50 by CI lower bound
+               median opportunity share 0% [0%, 0%] (CI from resampling objects)
+     eps=0.5   no alpha works: random timing 0/50 by median, 0/50 by CI lower bound; timing-aware 0/50 by median, 0/50 by CI lower bound
+               median opportunity share 0% [0%, 0%] (CI from resampling objects)
+     eps=1.0   no alpha works: random timing 0/50 by median, 0/50 by CI lower bound; timing-aware 0/50 by median, 0/50 by CI lower bound
+               median opportunity share 0% [0%, 0%] (CI from resampling objects)
+
+5. PRIORITY pi = gasPrice / referenceGasPrice (paper's Ethereum values: median 1.2, mean 5, p95 16)
+   all user txs                 median   1.00  mean   3.69  p95   11.51
+   txs writing top-10 objects   median   1.01  mean   4.93  p95   17.17
+
+6. SUI'S OWN CONGESTION CANCELLATIONS
+   cancelled txs: 21279 of 2109492 user txs (1.01%)
+   bursts (gap > 100 checkpoints starts a new one): 46
+     checkpoints 351176035..351176040 (6 checkpoints): 69 cancelled txs
+     checkpoints 351176786..351176832 (47 checkpoints): 143 cancelled txs
+     checkpoints 351177347..351177353 (7 checkpoints): 85 cancelled txs
+     checkpoints 351184436..351184436 (1 checkpoints): 2 cancelled txs
+     checkpoints 351186223..351186223 (1 checkpoints): 3 cancelled txs
+     checkpoints 351186496..351186497 (2 checkpoints): 15 cancelled txs
+     checkpoints 351195311..351195312 (2 checkpoints): 32 cancelled txs
+     checkpoints 351196937..351196940 (4 checkpoints): 62 cancelled txs
+     checkpoints 351197553..351197557 (5 checkpoints): 82 cancelled txs
+     checkpoints 351203312..351203334 (23 checkpoints): 309 cancelled txs
+     checkpoints 351204683..351204688 (6 checkpoints): 62 cancelled txs
+     checkpoints 351208840..351208841 (2 checkpoints): 12 cancelled txs
+     checkpoints 351209207..351209207 (1 checkpoints): 15 cancelled txs
+     checkpoints 351209566..351209615 (50 checkpoints): 243 cancelled txs
+     checkpoints 351209928..351209953 (26 checkpoints): 562 cancelled txs
+     checkpoints 351210482..351210531 (50 checkpoints): 343 cancelled txs
+     checkpoints 351213522..351213525 (4 checkpoints): 60 cancelled txs
+     checkpoints 351216977..351216980 (4 checkpoints): 43 cancelled txs
+     checkpoints 351220141..351220309 (169 checkpoints): 2503 cancelled txs
+     checkpoints 351220435..351220511 (77 checkpoints): 260 cancelled txs
+     checkpoints 351220649..351220687 (39 checkpoints): 326 cancelled txs
+     checkpoints 351220824..351220826 (3 checkpoints): 27 cancelled txs
+     checkpoints 351222107..351222113 (7 checkpoints): 160 cancelled txs
+     checkpoints 351222550..351222595 (46 checkpoints): 332 cancelled txs
+     checkpoints 351223277..351223277 (1 checkpoints): 24 cancelled txs
+     checkpoints 351225493..351225495 (3 checkpoints): 59 cancelled txs
+     checkpoints 351226741..351226751 (11 checkpoints): 182 cancelled txs
+     checkpoints 351227331..351227606 (276 checkpoints): 1392 cancelled txs
+     checkpoints 351227757..351227798 (42 checkpoints): 854 cancelled txs
+     checkpoints 351227914..351228088 (175 checkpoints): 1490 cancelled txs
+     checkpoints 351228358..351228369 (12 checkpoints): 27 cancelled txs
+     checkpoints 351228770..351229059 (290 checkpoints): 4165 cancelled txs
+     checkpoints 351229203..351229362 (160 checkpoints): 1724 cancelled txs
+     checkpoints 351229697..351229921 (225 checkpoints): 350 cancelled txs
+     checkpoints 351230040..351230107 (68 checkpoints): 60 cancelled txs
+     checkpoints 351230227..351230310 (84 checkpoints): 102 cancelled txs
+     checkpoints 351230491..351230542 (52 checkpoints): 271 cancelled txs
+     checkpoints 351230803..351230803 (1 checkpoints): 1 cancelled txs
+     checkpoints 351231167..351231177 (11 checkpoints): 190 cancelled txs
+     checkpoints 351231303..351231492 (190 checkpoints): 876 cancelled txs
+     checkpoints 351231649..351232064 (416 checkpoints): 2687 cancelled txs
+     checkpoints 351232508..351232513 (6 checkpoints): 40 cancelled txs
+     checkpoints 351232619..351232647 (29 checkpoints): 587 cancelled txs
+     checkpoints 351233656..351233658 (3 checkpoints): 20 cancelled txs
+     checkpoints 351233840..351233852 (13 checkpoints): 177 cancelled txs
+     checkpoints 351234365..351234385 (21 checkpoints): 251 cancelled txs
+   object         cancelled  of declaring    first cp     last cp rank (s.2)
+   0xe05dafb513..     14169          6.4%   351176035   351234385          3
+   0x4f04a8b390..      5449         11.2%   351176035   351234385        147
+   0x51e883ba7c..      5209         10.1%   351176037   351234380        144
+   0x21167b2e98..      2958          6.9%   351176035   351234384        151
+   0x0df4f02d0e..      2579          5.8%   351176037   351234382        148
+   0xf948981b80..      2505          3.3%   351176037   351234378        134
+   0xb663828d62..      2316          4.0%   351176035   351234385        141
+   0x34fcaa553f..      1544          6.2%   351176035   351234385        193
+   0x15dbcac854..      1425          3.7%   351176037   351234378        152
+   0x455cf8d2ac..      1406          4.2%   351176037   351234378        161
+   OW-TFM comparison (eps=0.5, U* = 1 x object's executed-tx mean demand), over the blocks with cancellations:
+     0xe05dafb513..  Sui rejected 14,169,000 compute raw (lower bound), 14,169,000 imputed; OW-TFM would have charged up to price 349.26
+     0x4f04a8b390..  Sui rejected 5,449,000 compute raw (lower bound), 5,449,000 imputed; OW-TFM would have charged up to price 1000.16
+     0x51e883ba7c..  Sui rejected 5,209,000 compute raw (lower bound), 5,209,000 imputed; OW-TFM would have charged up to price 4219.65
+     0x21167b2e98..  Sui rejected 2,958,000 compute raw (lower bound), 2,958,000 imputed; OW-TFM would have charged up to price 963.43
+     0x0df4f02d0e..  Sui rejected 2,579,000 compute raw (lower bound), 2,579,000 imputed; OW-TFM would have charged up to price 2528.05
+     0xf948981b80..  Sui rejected 2,505,000 compute raw (lower bound), 2,505,000 imputed; OW-TFM would have charged up to price 398.88
+     0xb663828d62..  Sui rejected 2,316,000 compute raw (lower bound), 2,316,000 imputed; OW-TFM would have charged up to price 277.22
+     0x34fcaa553f..  Sui rejected 1,544,000 compute raw (lower bound), 1,544,000 imputed; OW-TFM would have charged up to price 1361.74
+     0x15dbcac854..  Sui rejected 1,425,000 compute raw (lower bound), 1,425,000 imputed; OW-TFM would have charged up to price 341.66
+     0x455cf8d2ac..  Sui rejected 1,406,000 compute raw (lower bound), 1,406,000 imputed; OW-TFM would have charged up to price 406.53
+   model-cancelled (backlog older than 3 blocks, eps=0.5) vs Sui's real cancellations,
+   over each object's first..last cancellation block:
+   object             Sui raw  Sui imputed  model, same blocks  model, whole window
+   0xe05dafb513..  14,169,000   14,169,000          11,505,993           13,086,997
+   0x4f04a8b390..   5,449,000    5,449,000          13,528,510           15,396,526
+   0x51e883ba7c..   5,209,000    5,209,000           3,853,381            4,699,233
+   0x21167b2e98..   2,958,000    2,958,000          11,636,367           13,443,462
+   0x0df4f02d0e..   2,579,000    2,579,000           2,462,282            3,049,819
+   0xf948981b80..   2,505,000    2,505,000           3,420,484            3,781,123
+   0xb663828d62..   2,316,000    2,316,000           5,988,316            6,764,393
+   0x34fcaa553f..   1,544,000    1,544,000           7,541,599            8,820,102
+   0x15dbcac854..   1,425,000    1,425,000           1,319,726            1,534,102
+   0x455cf8d2ac..   1,406,000    1,406,000           1,216,566            1,440,073
+   (cancelled txs record Sui's minimum computation bucket, 1,000 units: 'raw' is a lower bound;
+    'imputed' uses nearby successful txs on the same objects. Most successful txs also fall in
+    the 1,000-unit bucket, so the two are usually close)
+

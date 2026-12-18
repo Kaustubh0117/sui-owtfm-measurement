@@ -1,0 +1,4 @@
+Spearman rank correlation with load (user txs per checkpoint), hourly samples
+Sui cancellations: rho = +0.917, p = 0.000507
+unused writes: rho = +0.733, p = 0.0246
+no-alpha objects: rho = +0.903, p = 0.00214
